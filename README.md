@@ -202,4 +202,6 @@ anchor build                              # full BPF compile
 
 ## License
 
-Source-available, all rights reserved while RAIVE is in active development. A permissive license will land alongside mainnet beta.
+[Apache License 2.0](./LICENSE) — patent grant included, trademark explicitly reserved (Section 6: derivative works can use the code, not the "RAIVE" name).
+
+Copyright 2026 Dias Mukash.

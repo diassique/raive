@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Dias Mukash
+
 import "dotenv/config";
 import { serve } from "@hono/node-server";
 import { app, container } from "./app";

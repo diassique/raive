@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Dias Mukash
+//
 // RAIVE — dark-pool prediction markets on Solana.
 //
 // Phase 2: vanilla parimutuel YES/NO markets settled in USDC. The Phase 3
