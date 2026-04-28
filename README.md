@@ -2,6 +2,8 @@
 
 > Prediction markets on Solana, settled in USDC, with a privacy roadmap.
 
+[![ci](https://github.com/diassique/raive/actions/workflows/ci.yml/badge.svg)](https://github.com/diassique/raive/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](./LICENSE)
 [![Solana](https://img.shields.io/badge/Solana-devnet-9945FF?style=flat-square)](https://solana.com)
 [![Anchor 0.32](https://img.shields.io/badge/Anchor-0.32-blue?style=flat-square)](https://www.anchor-lang.com)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black?style=flat-square)](https://nextjs.org)
@@ -53,7 +55,7 @@ The Postgres mirror is the **catalog** (slugs, descriptions, oracle kind, resolu
 
 | Layer | What |
 |---|---|
-| **On-chain** | Solana + Anchor 0.32, Rust 1.88, SPL Token, Token-2022 (planned) |
+| **On-chain** | Solana + Anchor 0.32, Rust 1.89, SPL Token, Token-2022 (planned) |
 | **API** | Hono 4 (Node), Zod, Drizzle ORM, Neon serverless Postgres |
 | **Web** | Next.js 15, React 19, Tailwind CSS v4, Geist + Geist Mono, lucide-react |
 | **Auth** | Sign-in-with-Solana (ed25519, `@noble/curves`) + magic-link email |
@@ -79,7 +81,7 @@ tests/                 Anchor program integration tests (solana-bankrun)
 
 ## Quick start
 
-**Prereqs:** Node 22+, pnpm 10, Rust 1.88 + Solana CLI 3.1 + Anchor 0.32 (use WSL2 on Windows for the Solana toolchain), a Neon Postgres URL.
+**Prereqs:** Node 22+, pnpm 10, Rust 1.89 + Solana CLI 3.1 + Anchor 0.32 (use WSL2 on Windows for the Solana toolchain), a Neon Postgres URL.
 
 ```bash
 # clone & install
