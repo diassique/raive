@@ -1,0 +1,11 @@
+[toolchain]
+# Pinned to 1.89.0 because Anchor 0.32.0 requires it for IDL builds — see
+# https://www.anchor-lang.com/docs/updates/release-notes/0-32-0
+# (`Span::local_file` was stabilized in Rust 1.89, replacing the nightly-only
+# `source_file` API that Anchor 0.30/0.31 IDL generation needed).
+#
+# Solana's `cargo build-sbf` ships its own pinned rustc and ignores this
+# file; this file only governs host-side `cargo check` / IDE / clippy / IDL.
+channel = "1.89.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

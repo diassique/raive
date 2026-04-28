@@ -1,0 +1,65 @@
+# ─── Dependencies ───
+node_modules/
+
+# ─── Build outputs (JS) ───
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── Build outputs (Rust / Anchor / Solana) ───
+target/
+.anchor/
+test-ledger/
+**/*.rs.bk
+
+# ─── Environment & secrets ───
+.env
+.env.*
+!.env.example
+.local-secrets/
+*.keypair.json
+*-keypair.json
+
+# ─── Turbo / Vercel ───
+.turbo/
+.vercel
+
+# ─── OS ───
+.DS_Store
+Thumbs.db
+
+# ─── IDE ───
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.claude/
+
+# ─── Debug logs ───
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── Misc ───
+*.pem
+.pnp
+.pnp.*
+coverage/
+
+# ─── Internal docs / AI working notes (not part of the public repo) ───
+# Anything tracking my own progress, checklists, troubleshooting logs,
+# research scratchpads, or one-off design assets that aren't referenced
+# by the codebase. See CLAUDE.md → "Untracked working files" for the
+# canonical list and rules.
+docs/
+research/
+PROGRESS.md
+CHECKLIST.md
+TROUBLESHOOTING.md
+NOTES.md
+SCRATCH.md
+raive-logo-*.svg

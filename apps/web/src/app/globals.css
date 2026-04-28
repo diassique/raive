@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@theme {
+  /* Typography — Geist via next/font/google (see layout.tsx) */
+  --font-display: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-numeric: var(--font-sans), ui-sans-serif, system-ui;
+
+  /* Color tokens v2 — softer than pure black, more depth, more headroom */
+  --color-ink: #050507;
+  --color-surface-1: #0b0b0f;
+  --color-surface-2: #131319;
+  --color-surface-3: #1b1b22;
+
+  --color-border-1: #1d1d24;
+  --color-border-2: #2a2a34;
+  --color-border-3: #3a3a45;
+
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #b0b0ba;
+  --color-text-muted: #82828b;
+  --color-text-faint: #56565d;
+
+  /* Brand — used VERY sparingly. Lime stays as our "signal" hint, white is
+     the workhorse for primary actions. */
+  --color-accent: #fafafa;
+  --color-signal: #c2fa48;
+  --color-signal-dim: #8aa235;
+
+  /* Semantic */
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-yes: #4ade80;
+  --color-no: #f87171;
+
+  /* Legacy aliases — kept while pages migrate to the v2 tokens above. */
+  --color-surface: var(--color-surface-1);
+  --color-elevated: var(--color-surface-2);
+  --color-border: var(--color-border-1);
+  --color-border-strong: var(--color-border-2);
+  --color-muted: var(--color-text-secondary);
+  --color-subtle: var(--color-text-muted);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  border-color: var(--color-border-1);
+}
+
+::selection {
+  background: var(--color-signal);
+  color: var(--color-ink);
+}
+
+/* Tabular numerics for any numeric display (prices, balances, counts). */
+.numeric,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum", "cv11";
+}
+
+/* Texture & atmosphere ──────────────────────────────────────────── */
+
+.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.radial-fade {
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+
+.noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+.spotlight {
+  background: radial-gradient(
+    ellipse 50% 80% at 50% -10%,
+    rgba(194, 250, 72, 0.08),
+    transparent 70%
+  );
+}
+
+.glow-signal {
+  box-shadow:
+    0 0 0 1px rgba(194, 250, 72, 0.25),
+    0 0 24px -4px rgba(194, 250, 72, 0.3);
+}
+
+/* Premium card — subtle gradient border, hover lift */
+.card-premium {
+  position: relative;
+  background: linear-gradient(180deg, var(--color-surface-2) 0%, var(--color-surface-1) 100%);
+  border: 1px solid var(--color-border-1);
+  border-radius: 16px;
+  transition:
+    border-color 200ms ease,
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.card-premium:hover {
+  border-color: var(--color-border-2);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.4);
+}
+
+/* Surface elevations */
+.surface-1 {
+  background: var(--color-surface-1);
+}
+
+.surface-2 {
+  background: var(--color-surface-2);
+}
+
+/* Animations ─────────────────────────────────────────────────────── */
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.6s ease-in-out infinite;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 42s linear infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 400ms ease-out backwards;
+}
+
+.animate-fade-up-fast {
+  animation: fade-up 160ms ease-out backwards;
+}
+
+/* Typography utilities ──────────────────────────────────────────── */
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.eyebrow-signal {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-signal);
+}
+
+.display-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.heading-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* Ciphertext-style placeholder for hidden values (Phase 3 vault) */
+.ciphertext {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+/* Scrollbar styling — only show on hover, less visual noise */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-2);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-3);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
