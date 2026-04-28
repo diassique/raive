@@ -19,3 +19,11 @@ idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
 [dependencies]
 anchor-lang = "0.32.0"
 anchor-spl = "0.32.0"
+
+# Anchor's `#[program]` / `#[derive(Accounts)]` macros and Solana's program
+# crate reference cfg gates (`anchor-debug`, `solana`, `custom-panic`,
+# `custom-heap`) that are valid only when building for SBPF via
+# `cargo-build-sbf`. Native `cargo check` flags them as unexpected; we
+# allow the specific lint while keeping `-D warnings` strict on real ones.
+[lints.rust]
+unexpected_cfgs = "allow"
