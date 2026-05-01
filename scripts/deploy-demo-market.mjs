@@ -262,6 +262,28 @@ async function deployMarket(slug) {
 
   console.log(`✓ create_market sig: ${sig}`);
   console.log(`  resolution_time: ${new Date(resolutionTime * 1000).toISOString()}`);
+
+  // Write the on-chain PDA back to the catalog so the API & web app can link
+  // off-chain → on-chain without re-deriving every render. Best-effort:
+  // failure here doesn't unwind the on-chain create.
+  try {
+    const apiUrl = process.env.RAIVE_API_URL ?? "http://localhost:4000";
+    const updateRes = await fetch(
+      `${apiUrl}/v1/markets/${encodeURIComponent(slug)}/on-chain-pubkey`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onChainPubkey: marketPda.toBase58() }),
+      },
+    );
+    if (updateRes.ok) {
+      console.log(`✓ catalog updated with on_chain_pubkey`);
+    } else {
+      console.warn(`! could not update catalog: ${updateRes.status} ${updateRes.statusText}`);
+    }
+  } catch (err) {
+    console.warn(`! catalog update failed: ${err.message ?? err}`);
+  }
 }
 
 /**

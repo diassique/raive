@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
-const PROGRAM_ID = "U2T6CwhncjYFApEjZevWkxFovMM1PkzbNwQT9WMcjQ2";
+const PROGRAM_ID = "6bsQMbV4DweZ9XnGD1dcZMnVbSJD8a6XTPwo2MPoxLQt";
 
 function discriminator(prefix, name) {
   const hash = createHash("sha256").update(`${prefix}:${name}`).digest();

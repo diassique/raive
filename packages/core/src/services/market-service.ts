@@ -69,6 +69,16 @@ export class MarketService {
     return this.getById(id);
   }
 
+  async setOnChainPubkey(
+    slug: string,
+    onChainPubkey: string,
+  ): Promise<MarketWithSnapshot> {
+    const existing = await this.markets.findBySlug(slug);
+    if (!existing) throw new NotFoundError("Market");
+    await this.markets.setOnChainPubkey(existing.id, onChainPubkey);
+    return this.getBySlug(slug);
+  }
+
   async updateSnapshot(snapshot: MarketSnapshot): Promise<MarketSnapshot> {
     return this.markets.upsertSnapshot(snapshot);
   }

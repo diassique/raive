@@ -126,6 +126,15 @@ export class DrizzleMarketRepository implements MarketRepository {
     return rowToMarket(rows[0]);
   }
 
+  async setOnChainPubkey(id: string, onChainPubkey: string): Promise<Market> {
+    const rows = await this.db
+      .update(markets)
+      .set({ onChainPubkey, updatedAt: new Date() })
+      .where(eq(markets.id, id))
+      .returning();
+    return rowToMarket(rows[0]);
+  }
+
   async upsertSnapshot(snapshot: MarketSnapshot): Promise<MarketSnapshot> {
     const rows = await this.db
       .insert(marketSnapshots)

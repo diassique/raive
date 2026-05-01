@@ -19,6 +19,7 @@ test-ledger/
 .env
 .env.*
 !.env.example
+!.env.*.example
 .local-secrets/
 *.keypair.json
 *-keypair.json
@@ -50,13 +51,13 @@ pnpm-debug.log*
 .pnp.*
 coverage/
 
-# ─── Internal docs / AI working notes (not part of the public repo) ───
-# Anything tracking my own progress, checklists, troubleshooting logs,
+# ─── Internal docs / working notes (not part of the public repo) ───
+# Anything tracking personal progress, checklists, troubleshooting logs,
 # research scratchpads, or one-off design assets that aren't referenced
-# by the codebase. See CLAUDE.md → "Untracked working files" for the
-# canonical list and rules.
+# by the codebase.
 docs/
 research/
+CLAUDE.md
 PROGRESS.md
 CHECKLIST.md
 TROUBLESHOOTING.md

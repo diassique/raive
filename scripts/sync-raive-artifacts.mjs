@@ -17,6 +17,10 @@ const SOURCES = [
     to: resolve(REPO_ROOT, "apps/web/src/lib/raive-idl.json"),
   },
   {
+    from: resolve(REPO_ROOT, "target/idl/raive.json"),
+    to: resolve(REPO_ROOT, "apps/api/src/lib/raive-idl.json"),
+  },
+  {
     from: resolve(REPO_ROOT, "target/types/raive.ts"),
     to: resolve(REPO_ROOT, "apps/web/src/lib/raive-types.ts"),
   },

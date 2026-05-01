@@ -22,9 +22,15 @@ const solanaRpc =
  * inline data URIs.
  */
 function buildCsp(): string {
+  // Next.js 15 App Router emits one inline <script> per request that calls
+  // `self.__next_f.push(...)` to seed streaming hydration data. The contents
+  // are per-render, so they can't be CSP-hashed. Strict CSP would require
+  // middleware to inject a per-request nonce on every render — overkill for
+  // hackathon timing, so we accept 'unsafe-inline' for scripts and rely on
+  // input sanitisation + React's auto-escaping at the framework layer.
   const scriptSrc = isDev
     ? "'self' 'unsafe-eval' 'unsafe-inline'"
-    : "'self' 'wasm-unsafe-eval'";
+    : "'self' 'unsafe-inline' 'wasm-unsafe-eval'";
 
   const styleSrc = "'self' 'unsafe-inline'"; // tailwind + Next inline styles
 
@@ -79,6 +85,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Self-contained server bundle — drops node_modules size from ~1GB to ~50MB
+  // in the Docker runtime image. Required for our Hetzner deploy.
+  output: "standalone",
   turbopack: {
     root: path.join(import.meta.dirname, "..", ".."),
   },

@@ -1,7 +1,10 @@
+import { Connection, PublicKey } from "@solana/web3.js";
 import { createDb, type Database } from "@raive/db";
 import {
   AuthService,
+  BetService,
   CleanupService,
+  DrizzleBetRepository,
   DrizzleInviteRepository,
   DrizzleMagicLinkRepository,
   DrizzleMarketRepository,
@@ -14,6 +17,8 @@ import {
   SessionService,
   WaitlistService,
   loadConfig,
+  type BetRepository,
+  type BetVerifier,
   type Config,
   type EmailProvider,
   type InviteRepository,
@@ -27,12 +32,15 @@ import {
 } from "@raive/core";
 import { ConsoleEmailProvider } from "./adapters/console-email-provider";
 import { NobleSiwsVerifier } from "./adapters/noble-siws-verifier";
+import { SolanaBetVerifier } from "./adapters/solana-bet-verifier";
+import raiveIdl from "./lib/raive-idl.json";
 
 export interface Container {
   config: Config;
   db: Database;
   repositories: {
     markets: MarketRepository;
+    bets: BetRepository;
     waitlist: WaitlistRepository;
     invites: InviteRepository;
     sessions: SessionRepository;
@@ -41,6 +49,7 @@ export interface Container {
   };
   services: {
     markets: MarketService;
+    bets: BetService;
     waitlist: WaitlistService;
     invites: InviteService;
     sessions: SessionService;
@@ -51,6 +60,7 @@ export interface Container {
     rateLimiter: RateLimiter;
     email: EmailProvider;
     siwsVerifier: SiwsVerifier;
+    betVerifier: BetVerifier;
   };
 }
 
@@ -62,7 +72,16 @@ export function createContainer(): Container {
   const email = new ConsoleEmailProvider();
   const siwsVerifier = new NobleSiwsVerifier();
 
+  const solanaConnection = new Connection(config.SOLANA_RPC_URL, "confirmed");
+  const programId = new PublicKey(raiveIdl.address);
+  const betVerifier: BetVerifier = new SolanaBetVerifier(
+    solanaConnection,
+    raiveIdl,
+    programId,
+  );
+
   const marketsRepo = new DrizzleMarketRepository(db);
+  const betsRepo = new DrizzleBetRepository(db);
   const waitlistRepo = new DrizzleWaitlistRepository(db);
   const invitesRepo = new DrizzleInviteRepository(db);
   const sessionsRepo = new DrizzleSessionRepository(db);
@@ -99,6 +118,7 @@ export function createContainer(): Container {
     db,
     repositories: {
       markets: marketsRepo,
+      bets: betsRepo,
       waitlist: waitlistRepo,
       invites: invitesRepo,
       sessions: sessionsRepo,
@@ -107,6 +127,7 @@ export function createContainer(): Container {
     },
     services: {
       markets: new MarketService(marketsRepo),
+      bets: new BetService(betsRepo, marketsRepo, betVerifier),
       waitlist: new WaitlistService(waitlistRepo),
       invites: new InviteService(invitesRepo),
       sessions: sessionService,
@@ -117,6 +138,7 @@ export function createContainer(): Container {
       rateLimiter,
       email,
       siwsVerifier,
+      betVerifier,
     },
   };
 }

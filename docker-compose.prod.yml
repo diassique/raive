@@ -1,0 +1,76 @@
+# RAIVE production stack on a single Docker host.
+#
+# Usage on Hetzner VPS (where /opt/raive/.env contains real secrets):
+#   docker compose -f docker-compose.prod.yml --env-file /opt/raive/.env up -d --build
+#
+# Ports are bound to localhost only so Cloudflare Tunnel handles TLS + DNS
+# without exposing the host directly to the internet. To map externally,
+# change "127.0.0.1:3100" → "0.0.0.0:3100" or remove the host binding.
+
+name: raive
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: raive-api:latest
+    container_name: raive-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4100:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL}
+      APP_URL: ${APP_URL}
+      APP_DOMAIN: ${APP_DOMAIN}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      SOLANA_CLUSTER: ${SOLANA_CLUSTER:-devnet}
+      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-720}
+      SESSION_IDLE_TIMEOUT_HOURS: ${SESSION_IDLE_TIMEOUT_HOURS:-168}
+      MAGIC_LINK_TTL_MINUTES: ${MAGIC_LINK_TTL_MINUTES:-15}
+      SIWS_NONCE_TTL_MINUTES: ${SIWS_NONCE_TTL_MINUTES:-10}
+      EMAIL_FROM: ${EMAIL_FROM:-hello@raive.markets}
+      RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-20}
+      RATE_LIMIT_READ_PER_MINUTE: ${RATE_LIMIT_READ_PER_MINUTE:-120}
+      RATE_LIMIT_WRITE_PER_MINUTE: ${RATE_LIMIT_WRITE_PER_MINUTE:-60}
+      ADMIN_PUBKEYS: ${ADMIN_PUBKEYS}
+    networks:
+      - raive
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Next.js bakes these into the JS bundle at build time.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_SOLANA_RPC_URL: ${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}
+        NEXT_PUBLIC_RAIVE_PROGRAM_ID: ${NEXT_PUBLIC_RAIVE_PROGRAM_ID:-}
+    image: raive-web:latest
+    container_name: raive-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      - api
+    networks:
+      - raive
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  raive:
+    driver: bridge

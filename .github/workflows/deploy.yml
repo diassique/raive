@@ -1,0 +1,70 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Don't run two deploys in parallel — old containers would race new ones.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build + restart on Hetzner
+    runs-on: [self-hosted, linux, raive]
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Verify env file exists
+        run: |
+          if [ ! -f /opt/raive/.env ]; then
+            echo "::error::/opt/raive/.env missing — create it before first deploy"
+            exit 1
+          fi
+
+      - name: Compose build + up
+        # --env-file pulls secrets from disk (managed manually, never in repo).
+        # --build forces rebuild of any stage whose context changed.
+        # --remove-orphans cleans up renamed services from older revisions.
+        run: |
+          docker compose \
+            --env-file /opt/raive/.env \
+            -f docker-compose.prod.yml \
+            up -d --build --remove-orphans
+
+      - name: Wait for healthchecks
+        run: |
+          for service in raive-api raive-web; do
+            for i in $(seq 1 30); do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$service" 2>/dev/null || echo "missing")
+              if [ "$status" = "healthy" ]; then
+                echo "✓ $service healthy"
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "::error::$service did not become healthy in 30 attempts (status=$status)"
+                docker logs "$service" --tail=50
+                exit 1
+              fi
+              sleep 2
+            done
+          done
+
+      - name: Prune dangling images
+        # Keeps the host's disk from growing unboundedly across deploys.
+        run: docker image prune -f
+
+      - name: Summary
+        run: |
+          echo "### Deploy complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          for service in raive-api raive-web; do
+            status=$(docker inspect -f '{{.State.Status}} ({{.State.Health.Status}})' "$service" 2>/dev/null || echo "missing")
+            echo "| $service | $status |" >> $GITHUB_STEP_SUMMARY
+          done

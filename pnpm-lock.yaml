@@ -57,12 +57,18 @@ importers:
 
   apps/api:
     dependencies:
+      '@coral-xyz/anchor':
+        specifier: ^0.32.0
+        version: 0.32.1(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@6.0.6)
       '@hono/node-server':
         specifier: ^1.14.5
         version: 1.19.14(hono@4.12.14)
       '@hono/zod-validator':
         specifier: ^0.5.0
         version: 0.5.0(hono@4.12.14)(zod@3.25.76)
+      '@neondatabase/serverless':
+        specifier: ^1.0.2
+        version: 1.1.0
       '@noble/curves':
         specifier: ^1.6.0
         version: 1.9.7
@@ -72,12 +78,18 @@ importers:
       '@raive/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@solana/web3.js':
+        specifier: ^1.98.0
+        version: 1.98.4(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@6.0.6)
       bs58:
         specifier: ^6.0.0
         version: 6.0.0
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
+      drizzle-orm:
+        specifier: ^0.44.2
+        version: 0.44.7(@neondatabase/serverless@1.1.0)(@opentelemetry/api@1.9.0)
       hono:
         specifier: ^4.7.11
         version: 4.12.14

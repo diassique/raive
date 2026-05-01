@@ -138,7 +138,62 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, source }),
     }),
+
+  recordBet: (slug: string, input: { txSignature: string; betPda: string }) =>
+    request<{ bet: PlacedBetDTO }>(
+      `/v1/markets/${encodeURIComponent(slug)}/bets`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    ),
+
+  listMyBets: (opts: { limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (opts.limit !== undefined) qs.set("limit", String(opts.limit));
+    if (opts.offset !== undefined) qs.set("offset", String(opts.offset));
+    const query = qs.toString();
+    return request<{ bets: PlacedBetWithMarketDTO[] }>(
+      `/v1/me/bets${query ? "?" + query : ""}`,
+    );
+  },
+
+  setMarketOnChainPubkey: (slug: string, onChainPubkey: string) =>
+    request<{ market: Market }>(
+      `/v1/markets/${encodeURIComponent(slug)}/on-chain-pubkey`,
+      {
+        method: "POST",
+        body: JSON.stringify({ onChainPubkey }),
+      },
+    ),
 };
+
+export interface PlacedBetDTO {
+  id: string;
+  marketId: string;
+  bettorAddress: string;
+  side: "yes" | "no";
+  amountLamports: string;
+  amountUsd: number;
+  txSignature: string;
+  betPda: string;
+  placedAt: string;
+  redeemedAt: string | null;
+  payoutLamports: string | null;
+  payoutUsd: number | null;
+  redemptionTxSignature: string | null;
+}
+
+export interface PlacedBetWithMarketDTO extends PlacedBetDTO {
+  market: {
+    slug: string;
+    question: string;
+    category: Market["category"];
+    resolutionTime: string;
+    status: Market["status"];
+    onChainPubkey: string | null;
+  };
+}
 
 export interface Market {
   id: string;

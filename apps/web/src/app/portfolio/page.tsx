@@ -14,9 +14,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DashHeader } from "@/components/dash-header";
+import { DashFooter } from "@/components/dash-footer";
 import { MarketCard } from "@/components/market-card";
 import { useAuth } from "@/lib/auth-context";
-import { api, ApiError, type Market } from "@/lib/api";
+import { api, ApiError, type Market, type PlacedBetWithMarketDTO } from "@/lib/api";
 
 const FEATURED_LIMIT = 3;
 
@@ -50,6 +51,7 @@ export default function Portfolio() {
         <ActivityPanel />
         <Nudges />
       </div>
+      <DashFooter />
     </main>
   );
 }
@@ -304,6 +306,25 @@ function ErrorBlock({ message }: { message: string }) {
 /* ─────────────── activity ─────────────── */
 
 function ActivityPanel() {
+  const [bets, setBets] = useState<PlacedBetWithMarketDTO[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listMyBets({ limit: 25 })
+      .then((res) => {
+        if (!cancelled) setBets(res.bets);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof ApiError ? err.message : "Could not load activity");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <section
       className="mt-14 rounded-2xl border border-[var(--color-border-1)] bg-[var(--color-surface-1)] p-8 animate-fade-up"
@@ -316,16 +337,132 @@ function ActivityPanel() {
             Activity
           </span>
         </div>
-        <PhaseBadge phase="Phase 3" />
+        {bets !== null && (
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+            {bets.length} {bets.length === 1 ? "bet" : "bets"}
+          </span>
+        )}
       </div>
-      <h3 className="heading-text mt-4 text-[22px]">Nothing on-chain yet</h3>
-      <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
-        Your shielded bets, settlements, and unlinkable payouts will appear here as
-        encrypted commitments — visible only to you, with view keys derived from
-        your session.
-      </p>
+
+      {error ? (
+        <ActivityError message={error} />
+      ) : bets === null ? (
+        <ActivitySkeleton />
+      ) : bets.length === 0 ? (
+        <ActivityEmpty />
+      ) : (
+        <ActivityList bets={bets} />
+      )}
     </section>
   );
+}
+
+function ActivitySkeleton() {
+  return (
+    <div className="mt-6 flex flex-col gap-2">
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="h-14 animate-pulse-soft rounded-lg bg-[var(--color-surface-2)]"
+        />
+      ))}
+    </div>
+  );
+}
+
+function ActivityEmpty() {
+  return (
+    <>
+      <h3 className="heading-text mt-4 text-[22px]">No bets yet</h3>
+      <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
+        Your placed bets, settlements, and payouts will appear here. In Phase 3
+        these become encrypted commitments visible only to you.
+      </p>
+    </>
+  );
+}
+
+function ActivityError({ message }: { message: string }) {
+  return (
+    <p className="mt-4 text-[13px] text-[var(--color-danger)]">
+      Could not load activity: {message}
+    </p>
+  );
+}
+
+function ActivityList({ bets }: { bets: PlacedBetWithMarketDTO[] }) {
+  return (
+    <div className="mt-5 flex flex-col divide-y divide-[var(--color-border-1)]">
+      {bets.map((bet) => (
+        <ActivityRow key={bet.id} bet={bet} />
+      ))}
+    </div>
+  );
+}
+
+function ActivityRow({ bet }: { bet: PlacedBetWithMarketDTO }) {
+  const placed = new Date(bet.placedAt);
+  const sideColor =
+    bet.side === "yes" ? "text-[var(--color-yes)]" : "text-[var(--color-no)]";
+
+  // Status: redeemed (claimed/refunded) takes priority, else show market state.
+  const status = bet.redeemedAt
+    ? "Redeemed"
+    : bet.market.status === "settled"
+      ? "Settled — claim available"
+      : bet.market.status === "voided"
+        ? "Voided — refund available"
+        : "Open";
+
+  return (
+    <Link
+      href={`/markets/${bet.market.slug}`}
+      className="group flex items-center justify-between gap-4 py-4 transition hover:bg-[var(--color-surface-2)]/40 -mx-3 px-3 rounded-lg"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <span className={`text-[11px] font-bold uppercase ${sideColor}`}>
+            {bet.side}
+          </span>
+          <span className="text-[var(--color-text-faint)]">·</span>
+          <span className="truncate text-[13px] font-medium text-[var(--color-text-primary)]">
+            {bet.market.question}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
+          <span>{formatRelative(placed)}</span>
+          <span className="text-[var(--color-text-faint)]">·</span>
+          <span className="font-mono normal-case">
+            {bet.txSignature.slice(0, 8)}…{bet.txSignature.slice(-4)}
+          </span>
+          <span className="text-[var(--color-text-faint)]">·</span>
+          <span>{status}</span>
+        </div>
+      </div>
+      <div className="flex flex-col items-end gap-0.5">
+        <span className="tabular-nums text-[14px] font-semibold text-[var(--color-text-primary)]">
+          ${bet.amountUsd.toFixed(2)}
+        </span>
+        {bet.payoutUsd !== null && (
+          <span className="tabular-nums text-[11px] text-[var(--color-success)]">
+            +${bet.payoutUsd.toFixed(2)}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+function formatRelative(when: Date): string {
+  const ms = Date.now() - when.getTime();
+  if (ms < 0) return "just now";
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(ms / 3_600_000);
+  const days = Math.floor(ms / 86_400_000);
+  if (days >= 1) return `${days}d ago`;
+  if (hours >= 1) return `${hours}h ago`;
+  if (minutes >= 1) return `${minutes}m ago`;
+  return "just now";
 }
 
 /* ─────────────── nudges ─────────────── */

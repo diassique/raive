@@ -5,19 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsup src/index.ts --format esm --dts",
+    "build": "tsup",
     "start": "node dist/index.js",
     "type-check": "tsc --noEmit",
     "lint": "echo 'no lint configured'"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "^0.32.0",
     "@hono/node-server": "^1.14.5",
     "@hono/zod-validator": "^0.5.0",
+    "@neondatabase/serverless": "^1.0.2",
     "@noble/curves": "^1.6.0",
     "@raive/core": "workspace:*",
     "@raive/db": "workspace:*",
+    "@solana/web3.js": "^1.98.0",
     "bs58": "^6.0.0",
     "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.44.2",
     "hono": "^4.7.11",
     "zod": "^3.25.67"
   },

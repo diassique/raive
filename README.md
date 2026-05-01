@@ -133,7 +133,7 @@ Six instructions, two PDA accounts, no admin honeypots.
 
 Bets after `resolution_time` are rejected even if `settle_*` hasn't fired — a late bettor can't snipe a known outcome between resolution and settlement.
 
-The deployed program ID is committed to source: `U2T6CwhncjYFApEjZevWkxFovMM1PkzbNwQT9WMcjQ2` (devnet).
+The deployed program ID is committed to source: `6bsQMbV4DweZ9XnGD1dcZMnVbSJD8a6XTPwo2MPoxLQt` (devnet).
 
 ## Auth model
 

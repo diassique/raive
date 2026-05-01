@@ -21,6 +21,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { DashHeader } from "@/components/dash-header";
+import { DashFooter } from "@/components/dash-footer";
 import { useAuth } from "@/lib/auth-context";
 import { api, ApiError, type Market } from "@/lib/api";
 import {
@@ -168,6 +169,7 @@ export default function MarketDetailPage() {
           </div>
         )}
       </div>
+      <DashFooter />
     </main>
   );
 }
@@ -388,13 +390,123 @@ type BetStatus =
 
 const QUICK_AMOUNTS = [10, 50, 100, 500];
 
+type UserBetState =
+  | { kind: "loading" }
+  | { kind: "absent" }
+  | {
+      kind: "present";
+      side: "YES" | "NO";
+      amount: bigint;
+      redeemed: boolean;
+      betPda: PublicKey;
+    };
+
 function BetPanel(props: BetPanelProps) {
   const { onChain, marketPubkey, market, wallet, program } = props;
   const [side, setSide] = useState<"YES" | "NO">("YES");
   const [amount, setAmount] = useState<string>("10");
   const [status, setStatus] = useState<BetStatus>({ kind: "idle" });
+  const [userBet, setUserBet] = useState<UserBetState>({ kind: "loading" });
 
   const usdcMint = onChain.kind === "live" ? onChain.account.usdcMint : null;
+
+  // Fetch the authenticated user's Bet PDA for this market. Re-runs whenever
+  // `onChain` updates (which itself re-runs on the parent's refreshKey), so a
+  // freshly-placed bet shows up automatically without page reload.
+  useEffect(() => {
+    if (!program || !marketPubkey || !wallet.publicKey || !wallet.connected) {
+      setUserBet({ kind: "absent" });
+      return;
+    }
+    let cancelled = false;
+    setUserBet({ kind: "loading" });
+
+    const [betAddr] = betPda(marketPubkey, wallet.publicKey);
+    (
+      program.account as {
+        bet: { fetch(addr: PublicKey): Promise<unknown> };
+      }
+    ).bet
+      .fetch(betAddr)
+      .then((raw) => {
+        if (cancelled) return;
+        const b = raw as {
+          side: { yes?: object; no?: object };
+          amount: { toString(): string };
+          redeemed: boolean;
+        };
+        setUserBet({
+          kind: "present",
+          side: "yes" in b.side ? "YES" : "NO",
+          amount: BigInt(b.amount.toString()),
+          redeemed: b.redeemed,
+          betPda: betAddr,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : String(err);
+        // Anchor throws when the account does not exist — that just means
+        // this user hasn't bet yet. Anything else is a real error and we
+        // log it so we don't silently mask it.
+        if (!message.includes("Account does not exist")) {
+          // eslint-disable-next-line no-console
+          console.warn("Failed to fetch user bet PDA:", err);
+        }
+        setUserBet({ kind: "absent" });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [program, marketPubkey, wallet.publicKey, wallet.connected, onChain]);
+
+  // Mirror the on-chain payout formula from claim.rs:
+  //   payout = stake * total_pool / winning_pool
+  // Computed against the *post-bet* pool state (i.e. assuming no further
+  // bets land between this one and resolution). u64 lamports → BigInt to
+  // match the on-chain precision exactly.
+  const projection = useMemo<
+    | { kind: "ready"; payout: number; profit: number; multiplier: number; impliedProb: number }
+    | { kind: "no-counter-party"; impliedProb: number }
+    | null
+  >(() => {
+    if (onChain.kind !== "live") return null;
+    const stake = parseFloat(amount);
+    if (!Number.isFinite(stake) || stake <= 0) return null;
+
+    const stakeLamports = BigInt(Math.round(stake * 1_000_000));
+    if (stakeLamports === 0n) return null;
+
+    const yesPool = BigInt(onChain.account.yesPool.toString());
+    const noPool = BigInt(onChain.account.noPool.toString());
+
+    // Implied probability of the SELECTED side at the *current* market state
+    // (before this bet lands). Matches what the PoolBars are showing.
+    const totalNow = yesPool + noPool;
+    const myCurrentSide = side === "YES" ? yesPool : noPool;
+    const impliedProb =
+      totalNow === 0n ? 0.5 : Number(myCurrentSide) / Number(totalNow);
+
+    // Post-bet pool state.
+    const newYes = side === "YES" ? yesPool + stakeLamports : yesPool;
+    const newNo = side === "NO" ? noPool + stakeLamports : noPool;
+    const newTotal = newYes + newNo;
+    const winningPool = side === "YES" ? newYes : newNo;
+    const otherPool = side === "YES" ? newNo : newYes;
+
+    // No one is on the opposite side yet — payout collapses to your own stake.
+    if (otherPool === 0n) {
+      return { kind: "no-counter-party", impliedProb };
+    }
+
+    const payoutLamports = (stakeLamports * newTotal) / winningPool;
+    const payout = Number(payoutLamports) / 1_000_000;
+    const profit = payout - stake;
+    const multiplier = payout / stake;
+
+    return { kind: "ready", payout, profit, multiplier, impliedProb };
+  }, [onChain, side, amount]);
 
   const handleSubmit = useCallback(async () => {
     if (!program || !wallet.publicKey || !marketPubkey || !usdcMint) {
@@ -428,6 +540,19 @@ function BetPanel(props: BetPanelProps) {
         } as never)
         .rpc();
 
+      // Persist off-chain so /portfolio can display this bet without scanning
+      // PDAs and so market_snapshots refresh. Best-effort: the on-chain bet
+      // is real even if this fails; the next bet (or an indexer) will catch up.
+      try {
+        await api.recordBet(market.slug, {
+          txSignature: sig,
+          betPda: betAddr.toBase58(),
+        });
+      } catch (recordErr) {
+        // eslint-disable-next-line no-console
+        console.warn("Failed to record bet off-chain:", recordErr);
+      }
+
       setStatus({ kind: "success", signature: sig });
       props.onSuccess();
     } catch (err) {
@@ -438,6 +563,11 @@ function BetPanel(props: BetPanelProps) {
     }
   }, [program, wallet.publicKey, marketPubkey, usdcMint, amount, side, props]);
 
+  // Header label flips between "Place bet" and "Your position" depending on
+  // whether the authenticated wallet already has a bet on this market — V1
+  // enforces one bet per (market, bettor) via the on-chain PDA seed.
+  const hasBet = userBet.kind === "present";
+
   return (
     <aside className="animate-fade-up lg:sticky lg:top-24 lg:self-start" style={{ animationDelay: "60ms" }}>
       <div className="card-premium p-6">
@@ -445,7 +575,7 @@ function BetPanel(props: BetPanelProps) {
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-[var(--color-signal)]" />
             <span className="text-[13px] font-medium text-[var(--color-text-primary)]">
-              Place bet
+              {hasBet ? "Your position" : "Place bet"}
             </span>
           </div>
           <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
@@ -453,11 +583,23 @@ function BetPanel(props: BetPanelProps) {
           </span>
         </div>
 
-        {!wallet.connected && <ConnectFirstNote />}
+        {!wallet.connected && <WalletGate wallet={wallet} />}
         {onChain.kind === "missing" && <NotDeployedNote reason={onChain.reason} />}
         {onChain.kind === "error" && <ErrorInline message={onChain.message} />}
 
-        {wallet.connected && onChain.kind === "live" && (
+        {wallet.connected &&
+          onChain.kind === "live" &&
+          userBet.kind === "present" && (
+            <UserPositionBlock
+              userBet={userBet}
+              marketAccount={onChain.account}
+              successSig={
+                status.kind === "success" ? status.signature : undefined
+              }
+            />
+          )}
+
+        {wallet.connected && onChain.kind === "live" && userBet.kind === "absent" && (
           <div className="flex flex-col gap-5">
             {/* Side toggle — premium look */}
             <div>
@@ -526,6 +668,15 @@ function BetPanel(props: BetPanelProps) {
               </div>
             </div>
 
+            {/* Payout projection */}
+            {projection && (
+              <Projection
+                projection={projection}
+                side={side}
+                stake={parseFloat(amount) || 0}
+              />
+            )}
+
             {/* Submit */}
             <button
               type="button"
@@ -566,6 +717,188 @@ function BetPanel(props: BetPanelProps) {
 }
 
 /* ───────────────────────────── helpers ───────────────────────────── */
+
+function UserPositionBlock({
+  userBet,
+  marketAccount,
+  successSig,
+}: {
+  userBet: { side: "YES" | "NO"; amount: bigint; redeemed: boolean };
+  marketAccount: OnChainMarket;
+  successSig?: string;
+}) {
+  const sideColor =
+    userBet.side === "YES" ? "var(--color-yes)" : "var(--color-no)";
+  const amountUsd = Number(userBet.amount) / 1_000_000;
+
+  // Decode market resolution state to know whether the user has won/lost/etc.
+  const settled = "settled" in marketAccount.status;
+  const voided = "voided" in marketAccount.status;
+  const outcomeYes = "yes" in marketAccount.outcome;
+  const outcomeNo = "no" in marketAccount.outcome;
+  const won =
+    settled &&
+    ((userBet.side === "YES" && outcomeYes) ||
+      (userBet.side === "NO" && outcomeNo));
+  const lost = settled && !won;
+
+  let statusLabel: string;
+  let statusClass: string;
+  if (userBet.redeemed) {
+    statusLabel = "Redeemed";
+    statusClass = "text-[var(--color-text-secondary)]";
+  } else if (voided) {
+    statusLabel = "Voided — refund available";
+    statusClass = "text-[var(--color-warning)]";
+  } else if (won) {
+    statusLabel = "Won — claim available";
+    statusClass = "text-[var(--color-success)]";
+  } else if (lost) {
+    statusLabel = "Lost";
+    statusClass = "text-[var(--color-danger)]";
+  } else {
+    statusLabel = "Open · awaiting resolution";
+    statusClass = "text-[var(--color-text-secondary)]";
+  }
+
+  // Estimated payout if the user wins, computed from current pools (the same
+  // formula on-chain `claim` will use, against post-bet pools).
+  const yesPool = BigInt(marketAccount.yesPool.toString());
+  const noPool = BigInt(marketAccount.noPool.toString());
+  const totalPool = yesPool + noPool;
+  const winningPool = userBet.side === "YES" ? yesPool : noPool;
+  const projectedPayout =
+    winningPool === 0n
+      ? null
+      : Number((userBet.amount * totalPool) / winningPool) / 1_000_000;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-xl border border-[var(--color-border-1)] bg-[var(--color-surface-2)] p-5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+            Side
+          </span>
+          <span
+            className="text-[14px] font-bold uppercase"
+            style={{ color: sideColor }}
+          >
+            {userBet.side}
+          </span>
+        </div>
+        <div className="mt-2.5 flex items-baseline justify-between">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+            Stake
+          </span>
+          <span className="tabular-nums text-[22px] font-semibold text-[var(--color-text-primary)]">
+            ${amountUsd.toFixed(2)}
+          </span>
+        </div>
+        {projectedPayout !== null && !settled && !voided && !userBet.redeemed && (
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+              Projected payout
+            </span>
+            <span className="tabular-nums text-[14px] font-medium text-[var(--color-text-secondary)]">
+              ${projectedPayout.toFixed(2)}
+              <span className="ml-1.5 text-[11px] text-[var(--color-text-faint)]">
+                if {userBet.side} wins
+              </span>
+            </span>
+          </div>
+        )}
+        <div className="mt-3 flex items-center justify-between border-t border-[var(--color-border-1)] pt-3">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+            Status
+          </span>
+          <span className={`text-[12px] font-medium ${statusClass}`}>
+            {statusLabel}
+          </span>
+        </div>
+      </div>
+
+      {successSig && <SuccessNote signature={successSig} />}
+
+      <p className="border-t border-[var(--color-border-1)] pt-4 text-[11px] leading-relaxed text-[var(--color-text-faint)]">
+        V1 enforces one bet per wallet per market — your position is locked in
+        until the market resolves. Switch wallets in Phantom to take a counter
+        position, or come back after settlement to claim.
+      </p>
+    </div>
+  );
+}
+
+type ProjectionState =
+  | { kind: "ready"; payout: number; profit: number; multiplier: number; impliedProb: number }
+  | { kind: "no-counter-party"; impliedProb: number };
+
+function Projection({
+  projection,
+  side,
+  stake,
+}: {
+  projection: ProjectionState;
+  side: "YES" | "NO";
+  stake: number;
+}) {
+  const sideColor = side === "YES" ? "var(--color-yes)" : "var(--color-no)";
+
+  if (projection.kind === "no-counter-party") {
+    const counterSide = side === "YES" ? "NO" : "YES";
+    return (
+      <div className="rounded-xl border border-[var(--color-border-1)] bg-[var(--color-surface-2)]/50 p-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+            To win
+          </span>
+          <span className="tabular-nums text-[14px] font-medium text-[var(--color-text-muted)]">
+            ${stake.toFixed(2)} (stake back)
+          </span>
+        </div>
+        <p className="mt-3 text-[11px] leading-relaxed text-[var(--color-text-faint)]">
+          No {counterSide} bets yet — until someone takes the other side, your
+          payout is just your stake. Once {counterSide} liquidity arrives, you
+          earn their share of the pool.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-[var(--color-border-1)] bg-[var(--color-surface-2)]/50 p-4">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+          To win
+        </span>
+        <span
+          className="tabular-nums text-[20px] font-semibold"
+          style={{ color: sideColor }}
+        >
+          ${projection.payout.toFixed(2)}
+        </span>
+      </div>
+      <div className="mt-2 flex items-baseline justify-between">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+          Profit
+        </span>
+        <span className="tabular-nums text-[14px] font-medium text-[var(--color-text-primary)]">
+          +${projection.profit.toFixed(2)}
+          <span className="ml-2 text-[12px] text-[var(--color-text-faint)]">
+            {projection.multiplier.toFixed(2)}x
+          </span>
+        </span>
+      </div>
+      <div className="mt-3 flex items-baseline justify-between border-t border-[var(--color-border-1)] pt-3">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
+          Implied {side}
+        </span>
+        <span className="tabular-nums text-[12px] text-[var(--color-text-secondary)]">
+          {(projection.impliedProb * 100).toFixed(1)}%
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function StatusPill({
   kind,
@@ -660,18 +993,91 @@ function StatCard({
   );
 }
 
-function ConnectFirstNote() {
+/**
+ * Wallet adapter `connected` is a separate state machine from our server-side
+ * session. SIWS at sign-in connects → signs → completes, but the adapter can
+ * drift back to disconnected on navigation or page refresh. If the user has a
+ * server session AND a previously-selected wallet, we just need a fresh
+ * `connect()` — no full sign-in. Only redirect to /signin when there's no
+ * server session at all.
+ */
+function WalletGate({
+  wallet,
+}: {
+  wallet: ReturnType<typeof useWallet>;
+}) {
+  const auth = useAuth();
+  const [error, setError] = useState<string | null>(null);
+
+  const connect = useCallback(async () => {
+    setError(null);
+    try {
+      await wallet.connect();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Connect failed");
+    }
+  }, [wallet]);
+
+  // No server session — they really do need to sign in fresh.
+  if (!auth.isAuthenticated) {
+    return (
+      <div className="rounded-xl border border-dashed border-[var(--color-border-2)] bg-[var(--color-surface-1)] p-5 text-center">
+        <p className="text-[13px] text-[var(--color-text-secondary)]">
+          Sign in to place bets.
+        </p>
+        <Link
+          href="/signin"
+          className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-[var(--color-signal)] hover:underline"
+        >
+          Sign in →
+        </Link>
+      </div>
+    );
+  }
+
+  // Authenticated but no wallet adapter selected — happens after magic-link
+  // sign-in, or if the user's localStorage was cleared.
+  if (!wallet.wallet) {
+    return (
+      <div className="rounded-xl border border-dashed border-[var(--color-border-2)] bg-[var(--color-surface-1)] p-5 text-center">
+        <p className="text-[13px] text-[var(--color-text-secondary)]">
+          Connect a Solana wallet to place bets.
+        </p>
+        <Link
+          href="/signin"
+          className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-[var(--color-signal)] hover:underline"
+        >
+          Choose wallet →
+        </Link>
+      </div>
+    );
+  }
+
+  // Authenticated + wallet was selected — just need a fresh adapter connect.
+  const walletName = wallet.wallet.adapter.name;
   return (
     <div className="rounded-xl border border-dashed border-[var(--color-border-2)] bg-[var(--color-surface-1)] p-5 text-center">
       <p className="text-[13px] text-[var(--color-text-secondary)]">
-        Connect a Solana wallet to place bets.
+        {walletName} disconnected. Reconnect to place bets.
       </p>
-      <Link
-        href="/signin"
-        className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-[var(--color-signal)] hover:underline"
+      <button
+        type="button"
+        disabled={wallet.connecting}
+        onClick={connect}
+        className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-4 py-2 text-[13px] font-medium text-[var(--color-ink)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        Sign in →
-      </Link>
+        {wallet.connecting ? (
+          <>
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--color-ink)] border-t-transparent" />
+            Connecting
+          </>
+        ) : (
+          `Reconnect ${walletName}`
+        )}
+      </button>
+      {error && (
+        <p className="mt-2 text-[11px] text-[var(--color-danger)]">{error}</p>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
  * `target/idl/raive.json` after `anchor build`.
  */
 export type Raive = {
-  "address": "U2T6CwhncjYFApEjZevWkxFovMM1PkzbNwQT9WMcjQ2",
+  "address": "6bsQMbV4DweZ9XnGD1dcZMnVbSJD8a6XTPwo2MPoxLQt",
   "metadata": {
     "name": "raive",
     "version": "0.1.0",

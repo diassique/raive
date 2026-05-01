@@ -1,4 +1,5 @@
 import {
+  bigint,
   index,
   integer,
   jsonb,
@@ -32,6 +33,37 @@ export const markets = pgTable(
   (t) => [
     index("markets_status_resolution_idx").on(t.status, t.resolutionTime),
     index("markets_category_status_idx").on(t.category, t.status),
+  ],
+);
+
+// Off-chain mirror of on-chain Bet PDAs. Authoritative state lives on-chain;
+// this table is the indexable read-side for portfolios and snapshots. Upserted
+// by `tx_signature` so the same on-chain bet is never recorded twice.
+export const bets = pgTable(
+  "bets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    marketId: uuid("market_id")
+      .notNull()
+      .references(() => markets.id, { onDelete: "cascade" }),
+    bettorAddress: varchar("bettor_address", { length: 64 }).notNull(),
+    side: varchar("side", { length: 4 }).notNull(),
+    // u64 lamports — Postgres `bigint` (signed 8-byte) covers full u64 range
+    // because Solana token amounts will never approach 2^63 anyway, but stored
+    // as { mode: "bigint" } so Drizzle returns BigInt instead of string.
+    amountLamports: bigint("amount_lamports", { mode: "bigint" }).notNull(),
+    txSignature: varchar("tx_signature", { length: 100 }).notNull().unique(),
+    betPda: varchar("bet_pda", { length: 64 }).notNull().unique(),
+    placedAt: timestamp("placed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+    payoutLamports: bigint("payout_lamports", { mode: "bigint" }),
+    redemptionTxSignature: varchar("redemption_tx_signature", { length: 100 }),
+  },
+  (t) => [
+    index("bets_bettor_placed_idx").on(t.bettorAddress, t.placedAt),
+    index("bets_market_placed_idx").on(t.marketId, t.placedAt),
   ],
 );
 

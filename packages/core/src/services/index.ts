@@ -1,4 +1,5 @@
 export * from "./market-service";
+export * from "./bet-service";
 export * from "./waitlist-service";
 export * from "./invite-service";
 export * from "./session-service";

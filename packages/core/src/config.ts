@@ -39,10 +39,19 @@ const configSchema = z.object({
   RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().positive().default(20),
   RATE_LIMIT_READ_PER_MINUTE: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_WRITE_PER_MINUTE: z.coerce.number().int().positive().default(60),
+
+  /**
+   * Comma-separated list of Solana wallet pubkeys allowed to call admin
+   * endpoints (create market, set status, set on_chain_pubkey). Empty by
+   * default — admin routes return 403 unless an authenticated wallet
+   * subject is on this list.
+   */
+  ADMIN_PUBKEYS: z.string().default(""),
 });
 
 export type Config = z.infer<typeof configSchema> & {
   corsOrigins: string[];
+  adminPubkeys: string[];
   isProduction: boolean;
   isDevelopment: boolean;
 };
@@ -61,6 +70,9 @@ export function loadConfig(
   return {
     ...data,
     corsOrigins: data.CORS_ORIGINS.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    adminPubkeys: data.ADMIN_PUBKEYS.split(",")
       .map((s) => s.trim())
       .filter(Boolean),
     isProduction: data.NODE_ENV === "production",

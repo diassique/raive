@@ -1,0 +1,52 @@
+# What never belongs in a Docker build context.
+
+# Dependencies — installed inside the image
+**/node_modules
+
+# Build outputs — regenerated inside the image
+**/.next
+**/.turbo
+**/dist
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Rust / Anchor — not built in Docker, deployed separately on Solana
+target
+.anchor
+test-ledger
+
+# Secrets — must NEVER leak into images
+.env
+.env.*
+!.env.example
+.local-secrets
+
+# Local-only IDE / editor / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# CI/CD configs are not needed in image
+.github
+
+# Internal docs (gitignored anyway, but be explicit)
+docs
+research
+PROGRESS.md
+CHECKLIST.md
+TROUBLESHOOTING.md
+NOTES.md
+SCRATCH.md
+
+# Tests not needed in production image
+tests
+
+# Logs / scratch
+*.log
+.cache
+coverage

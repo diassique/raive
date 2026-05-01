@@ -1,4 +1,5 @@
 import type {
+  BetSide,
   Invite,
   InviteStatus,
   MagicLinkToken,
@@ -8,6 +9,8 @@ import type {
   MarketStatus,
   MarketWithSnapshot,
   OracleKind,
+  PlacedBet,
+  PlacedBetWithMarket,
   Session,
   SiwsNonce,
   SubjectKind,
@@ -39,7 +42,46 @@ export interface MarketRepository {
   list(filter: ListMarketsFilter): Promise<MarketWithSnapshot[]>;
   create(data: CreateMarketData): Promise<Market>;
   setStatus(id: string, status: MarketStatus): Promise<Market>;
+  setOnChainPubkey(id: string, onChainPubkey: string): Promise<Market>;
   upsertSnapshot(snapshot: MarketSnapshot): Promise<MarketSnapshot>;
+}
+
+/* ----------------------------------------------------- bets */
+
+export interface CreateBetData {
+  marketId: string;
+  bettorAddress: string;
+  side: BetSide;
+  amountLamports: bigint;
+  txSignature: string;
+  betPda: string;
+}
+
+export interface ListBetsByBettorOpts {
+  limit: number;
+  offset: number;
+}
+
+export interface BetRepository {
+  /**
+   * Idempotent on `tx_signature` — if the same tx is recorded twice (page
+   * refresh, retry, dual writes from indexer + UI), the second call is a no-op
+   * and returns the existing row.
+   */
+  upsertByTxSignature(data: CreateBetData): Promise<PlacedBet>;
+  findByBettor(
+    bettorAddress: string,
+    opts: ListBetsByBettorOpts,
+  ): Promise<PlacedBetWithMarket[]>;
+  /** Total bets in a market — used for `participantCount` snapshot field. */
+  countByMarket(marketId: string): Promise<number>;
+  /** Sum of bets placed since `since` for a market — used for `volume24hUsd`. */
+  sumAmountSince(marketId: string, since: Date): Promise<bigint>;
+  markRedeemed(
+    betPda: string,
+    payoutLamports: bigint,
+    redemptionTxSignature: string,
+  ): Promise<void>;
 }
 
 /* ----------------------------------------------------- waitlist */

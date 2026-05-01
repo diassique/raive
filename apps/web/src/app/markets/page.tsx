@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { DashHeader } from "@/components/dash-header";
+import { DashFooter } from "@/components/dash-footer";
 import { MarketCard } from "@/components/market-card";
 import { api, ApiError, type Market } from "@/lib/api";
 
@@ -151,6 +152,7 @@ export default function MarketsPage() {
           )}
         </section>
       </div>
+      <DashFooter />
     </main>
   );
 }

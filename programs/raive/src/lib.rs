@@ -9,7 +9,7 @@
 
 use anchor_lang::prelude::*;
 
-declare_id!("U2T6CwhncjYFApEjZevWkxFovMM1PkzbNwQT9WMcjQ2");
+declare_id!("6bsQMbV4DweZ9XnGD1dcZMnVbSJD8a6XTPwo2MPoxLQt");
 
 pub mod errors;
 pub mod state;
